@@ -51,7 +51,7 @@ struct matrix_base{
 
 template<typename idxType, typename valType>
 struct matrix_host : public matrix_base<idxType, valType> {
-    std::vector<idxType> rowPtrs;
+    std::vector<idxType> rowIdx;
     std::vector<idxType> colIdx;
     std::vector<valType> vals;
 
@@ -62,7 +62,7 @@ struct matrix_host : public matrix_base<idxType, valType> {
     {
         idxType nRows = dense.size();
         idxType nCols = nRows ? dense[0].size() : 0;
-        rowPtrs.resize(nRows + 1, 0);
+        rowIdx.resize(nRows + 1, 0);
 
         for (idxType i = 0; i < nRows; ++i) {
             for (idxType j = 0; j < nCols; ++j) {
@@ -72,7 +72,7 @@ struct matrix_host : public matrix_base<idxType, valType> {
                     ++this->nnz;
                 }
             }
-            rowPtrs[i + 1] = colIdx.size();
+            rowIdx[i + 1] = colIdx.size();
         }
     }
 
@@ -80,7 +80,7 @@ struct matrix_host : public matrix_base<idxType, valType> {
     matrix_host(const valType* dense, idxType nRows, idxType nCols)
         : matrix_base<idxType, valType>(0, nRows, nCols)
     {
-        rowPtrs.resize(nRows + 1, 0);
+        rowIdx.resize(nRows + 1, 0);
         for (idxType i = 0; i < nRows; ++i) {
             for (idxType j = 0; j < nCols; ++j) {
                 valType v = dense[i * nCols + j];
@@ -90,7 +90,7 @@ struct matrix_host : public matrix_base<idxType, valType> {
                     ++this->nnz; //because we are inheriting from base class, you can do nnz++ but this is better with temokate
                 }
             }
-            rowPtrs[i + 1] = colIdx.size();
+            rowIdx[i + 1] = colIdx.size();
         }
     }
 
@@ -99,7 +99,7 @@ struct matrix_host : public matrix_base<idxType, valType> {
 
 template<typename idxType, typename valType>
 struct matrix_device : public matrix_base<idxType, valType>{
-  idxType* rowPtrs=nullptr;
+  idxType* rowIdx=nullptr;
   idxType* colIdx=nullptr;
   valType* vals=nullptr;
   size_t size_val = sizeof(valType);
@@ -110,17 +110,17 @@ struct matrix_device : public matrix_base<idxType, valType>{
   matrix_device(idxType nRows, idxType nCols, const matrix_host<idxType, valType>* h_mat) : 
     matrix_base<idxType, valType>(0,nRows,nCols) {
       this->nnz = h_mat->nnz;
-      CUDA_CHECK(cudaMalloc(&rowPtrs, (this->nRows + 1) * sizeof(idxType)));
+      CUDA_CHECK(cudaMalloc(&rowIdx, (this->nRows + 1) * sizeof(idxType)));
       CUDA_CHECK(cudaMalloc(&colIdx, (this->nnz) * sizeof(idxType)));
       CUDA_CHECK(cudaMalloc(&vals, (this->nnz) * sizeof(valType)));
 
-      CUDA_CHECK(cudaMemcpy(rowPtrs, h_mat->rowPtrs.data(), (this->nRows + 1)*size_id, cudaMemcpyHostToDevice));
+      CUDA_CHECK(cudaMemcpy(rowIdx, h_mat->rowIdx.data(), (this->nRows + 1)*size_id, cudaMemcpyHostToDevice));
       CUDA_CHECK(cudaMemcpy(colIdx, h_mat->colIdx.data(), (this->nnz)*size_id, cudaMemcpyHostToDevice));
       CUDA_CHECK(cudaMemcpy(vals, h_mat->vals.data(), (this->nnz)*size_val, cudaMemcpyHostToDevice));
     }
 
   ~matrix_device()  {
-      if(rowPtrs) CUDA_CHECK(cudaFree(rowPtrs));
+      if(rowIdx) CUDA_CHECK(cudaFree(rowIdx));
       if(colIdx) CUDA_CHECK(cudaFree(colIdx));
       if(vals) CUDA_CHECK(cudaFree(vals));
     }
