@@ -7,8 +7,8 @@ import numpy as np
 import ctypes
 from scipy.sparse import random as sparse_random
 
-nx = 5
-ny = 5
+nx = 500
+ny = 500
 
 sparseLib = ctypes.CDLL('./libsparse.so')
 sparseLib.SpMV.argtypes = [
@@ -39,8 +39,8 @@ sparseLib.SpMV(
     y.ctypes.data_as(ctypes.POINTER(ctypes.c_float))
 )
 
-print("A:")
-print(A)
+# print("A:")
+# print(A)
 
 if np.allclose(y, y_ref, atol=1e-5):
     print("Validation PASSED!")

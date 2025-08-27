@@ -1,7 +1,7 @@
 # sparseLib
 
 NVCC = nvcc
-SRC = main.cu src/kernel.cu src/matrix_format_conversion.cu src/SpMV.cu
+SRC = main.cu src/kernel.cu src/matrix_format_conversion.cu src/SpMV.cu src/SpSV.cu
 INCLUDES = -Iheader # this helped me to void using #include "header/..."
 TARGET = libsparse.so
 
