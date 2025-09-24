@@ -19,7 +19,11 @@ enum class idxPrecision{Int32 = 0, Int64 = 1};
 enum class backend{CPU = 0, GPU = 1};
 
 struct defaultConfig{
-
+  static constexpr int rows_per_warp      = 3;
+  static constexpr int threads_per_block  = 32;
+  static constexpr int warp_size          = 32;
+  static constexpr int warps_per_block    = threads_per_block /warp_size;
+  static constexpr int subwarp            = 16;
 };
 
 //define traits
@@ -56,23 +60,46 @@ struct matrix_host : public matrix_base<idxType, valType> {
     std::vector<valType> vals;
 
     //3 type of constructor and automatically gets activated with type of data input.
-    // New constructor: build CSR from dense matrix
-    matrix_host(const std::vector<std::vector<valType>>& dense)
-        : matrix_base<idxType, valType>(0, dense.size(), dense.empty() ? 0 : dense[0].size()) 
+    // New constructor: build CSR or CSC from dense matrix
+    matrix_host(const valType* dense, idxType nRows, idxType nCols, bool use_csc = false)
+        : matrix_base<idxType, valType>(0, nRows, nCols)
     {
-        idxType nRows = dense.size();
-        idxType nCols = nRows ? dense[0].size() : 0;
-        rowIdx.resize(nRows + 1, 0);
+        if (!use_csc) {
+            // Build CSR
+            rowIdx.resize(nRows + 1, 0);
+            for (idxType i = 0; i < nRows; ++i) {
+                for (idxType j = 0; j < nCols; ++j) {
+                    valType v = dense[i * nCols + j];
+                    if (v != valType(0)) {
+                        colIdx.push_back(j);
+                        vals.push_back(v);
+                        ++this->nnz;
+                    }
+                }
+                rowIdx[i + 1] = colIdx.size();
+            }
+        } else {
+            // Build CSC
+            rowIdx.clear(); colIdx.clear(); vals.clear();
+            rowIdx.resize(nCols + 1, 0); // colPtr for CSC
+            std::vector<std::vector<idxType>> temp_rows(nCols);
+            std::vector<std::vector<valType>> temp_vals(nCols);
 
-        for (idxType i = 0; i < nRows; ++i) {
-            for (idxType j = 0; j < nCols; ++j) {
-                if (dense[i][j] != valType(0)) {
-                    colIdx.push_back(j);
-                    vals.push_back(dense[i][j]);
-                    ++this->nnz;
+            for (idxType i = 0; i < nRows; ++i) {
+                for (idxType j = 0; j < nCols; ++j) {
+                    valType v = dense[i * nCols + j];
+                    if (v != valType(0)) {
+                        temp_rows[j].push_back(i);
+                        temp_vals[j].push_back(v);
+                        ++this->nnz;
+                    }
                 }
             }
-            rowIdx[i + 1] = colIdx.size();
+            for (idxType j = 0; j < nCols; ++j) {
+                rowIdx[j+1] = rowIdx[j] + temp_rows[j].size();
+                colIdx.insert(colIdx.end(), temp_rows[j].begin(), temp_rows[j].end());
+                vals.insert(vals.end(), temp_vals[j].begin(), temp_vals[j].end());
+            }
         }
     }
 

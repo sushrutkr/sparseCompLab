@@ -7,8 +7,8 @@ import numpy as np
 import ctypes
 from scipy.sparse import random as sparse_random
 
-nx = 500
-ny = 500
+np.random.seed(42)  # Set NumPy random seed
+rng = np.random.default_rng(42)  # Create a reproducible random generator for SciPy
 
 sparseLib = ctypes.CDLL('./libsparse.so')
 sparseLib.SpMV.argtypes = [
@@ -21,8 +21,12 @@ sparseLib.SpMV.argtypes = [
     ctypes.POINTER(ctypes.c_float),      
 ]
 
+nx = 121
+ny = 7123
+
 density = 0.2
-A_sparse = sparse_random(nx, ny, density=density, format='csr', dtype=np.float64)
+A_sparse = sparse_random(nx, ny, density=density, format='csr', dtype=np.float64, random_state=rng)
+
 A = A_sparse.toarray()
 
 x = np.ones(ny, dtype=np.float32)
@@ -41,7 +45,10 @@ sparseLib.SpMV(
 
 # print("A:")
 # print(A)
-
+# print("y:")
+# print(y)
+# print("y_ref:")
+# print(y_ref)
 if np.allclose(y, y_ref, atol=1e-5):
     print("Validation PASSED!")
 else:

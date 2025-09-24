@@ -3,8 +3,8 @@ import ctypes
 from scipy.sparse import random as sparse_random
 
 
-nx = 5
-ny = 5
+nx = 5000
+ny = 5000
 
 density = 0.2
 A_sparse = sparse_random(nx, ny, density=density, format='csr', dtype=np.float64)
